@@ -1929,4 +1929,134 @@ document.querySelectorAll('details.desplegable').forEach(detalle => {
   });
 });
 
+
+// ============================================================
+// VISTA: OKR DICIEMBRE (meta +30% de recaudacion, por sector)
+// ============================================================
+document.getElementById('okr-mes').addEventListener('change', cargarVistaOkr);
+document.querySelector('[data-vista="okr"]').addEventListener('click', cargarVistaOkr);
+
+function fechaCortaOkr(iso) {
+  const [y, m, d] = String(iso).slice(0, 10).split('-');
+  return `${d}/${m}`;
+}
+
+async function cargarVistaOkr() {
+  const mes = document.getElementById('okr-mes').value;
+  const [sect, diario] = await Promise.all([
+    supabaseClient.rpc('okr_diciembre_sectores', { p_mes: mes }),
+    supabaseClient.rpc('okr_diciembre_diario', { p_mes: mes }),
+  ]);
+  if (sect.error || diario.error) {
+    document.getElementById('okr-kpis').innerHTML = `<p class="ayuda">No se pudo cargar el seguimiento: ${(sect.error || diario.error).message}</p>`;
+    return;
+  }
+  const filas = sect.data || [];
+  const suma = (campo, lista = filas) => lista.reduce((t, f) => t + (Number(f[campo]) || 0), 0);
+  const ultima = filas.length ? filas[0].ultima_fecha : null;
+  document.getElementById('okr-ultima').textContent = ultima ? fechaCortaOkr(ultima) : 'sin datos del mes todavía';
+
+  const meta = suma('meta'), acum = suma('acumulado'), esperado = suma('esperado_a_la_fecha');
+  const hayEsperado = ultima && esperado > 0;
+  const dif = acum - esperado;
+  document.getElementById('okr-kpis').innerHTML = [
+    { etiqueta: 'Meta del mes (130% del promedio)', valor: formateadorMoneda.format(meta), moneda: true },
+    { etiqueta: 'Recaudado en el mes', valor: formateadorMoneda.format(acum), moneda: true, sub: meta ? subPct(acum, meta, 'de la meta') : '' },
+    { etiqueta: 'Esperado a la fecha', valor: hayEsperado ? formateadorMoneda.format(esperado) : '—', moneda: true },
+    { etiqueta: 'Diferencia contra lo esperado', valor: hayEsperado ? formateadorMoneda.format(dif) : '—', moneda: true },
+    { etiqueta: 'Falta para la meta', valor: formateadorMoneda.format(Math.max(meta - acum, 0)), moneda: true },
+    { etiqueta: 'Judicial (acumulado del mes)', valor: formateadorMoneda.format(suma('judicial')), moneda: true },
+    { etiqueta: 'Extrajudicial (acumulado del mes)', valor: formateadorMoneda.format(suma('extrajudicial')), moneda: true },
+  ].map(tarjetaKpiHtml).join('');
+
+  dibujarOkrDiario(diario.data || []);
+  dibujarOkrSectores(filas);
+  dibujarTablaOkr(filas);
+}
+
+function dibujarOkrDiario(filas) {
+  destruirSiExiste('grafico-okr-diario');
+  const aM = v => (v == null ? null : Number(v) / 1e6);
+  const meta = filas.length ? aM(filas[0].meta_total) : 0;
+  graficos['grafico-okr-diario'] = new Chart(document.getElementById('grafico-okr-diario'), {
+    type: 'line',
+    data: {
+      labels: filas.map(f => fechaCortaOkr(f.fecha)),
+      datasets: [
+        { label: 'Recaudado (acumulado)', data: filas.map(f => aM(f.acumulado)), borderColor: COLOR_TINTA, backgroundColor: COLOR_TINTA + '22', tension: 0.2, pointRadius: 2, fill: true, spanGaps: false },
+        { label: 'Esperado (curva del diciembre anterior)', data: filas.map(f => aM(f.esperado)), borderColor: COLOR_EXTRAJUDICIAL, borderDash: [6, 4], pointRadius: 0, tension: 0.2 },
+        { label: 'Meta del mes', data: filas.map(() => meta), borderColor: COLOR_VERDE, borderDash: [2, 3], pointRadius: 0 },
+      ],
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      scales: { y: { beginAtZero: true, title: { display: true, text: 'Millones de $' } } },
+      plugins: { tooltip: { callbacks: { label: c => `${c.dataset.label}: ${c.parsed.y == null ? '—' : formateadorMoneda.format(c.parsed.y * 1e6)}` } } },
+    },
+  });
+}
+
+function dibujarOkrSectores(filas) {
+  destruirSiExiste('grafico-okr-sectores');
+  const conMeta = filas.filter(f => Number(f.meta) > 0);
+  const pct = (v, m) => (m ? Math.round(Number(v) / m * 1000) / 10 : 0);
+  document.getElementById('okr-sectores-caja').style.height = `${Math.max(260, conMeta.length * 40 + 90)}px`;
+  graficos['grafico-okr-sectores'] = new Chart(document.getElementById('grafico-okr-sectores'), {
+    type: 'bar',
+    data: {
+      labels: conMeta.map(f => f.sector),
+      datasets: [
+        { label: 'Avance real (% de la meta)', data: conMeta.map(f => pct(f.acumulado, Number(f.meta))), backgroundColor: COLOR_TINTA, maxBarThickness: 16 },
+        { label: 'Esperado a la fecha (%)', data: conMeta.map(f => pct(f.esperado_a_la_fecha, Number(f.meta))), backgroundColor: COLOR_EXTRAJUDICIAL, maxBarThickness: 16 },
+      ],
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, indexAxis: 'y',
+      scales: { x: { beginAtZero: true, suggestedMax: 100, title: { display: true, text: '% de la meta del mes' } }, y: { ticks: { autoSkip: false } } },
+      plugins: { tooltip: { callbacks: { label: c => `${c.dataset.label}: ${c.parsed.x.toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%` } } },
+    },
+  });
+}
+
+function dibujarTablaOkr(filas) {
+  const m = v => formateadorMoneda.format(Number(v) || 0);
+  const pctTxt = (a, b) => (Number(b) > 0 ? (Number(a) / Number(b) * 100).toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%' : '—');
+  const hayEsp = filas.some(f => f.esperado_a_la_fecha != null);
+  const celdaDif = (acum, esp) => {
+    if (!hayEsp || esp == null) return '<td class="numero">—</td>';
+    const d = Number(acum) - Number(esp);
+    return `<td class="numero ${d < 0 ? 'okr-neg' : 'okr-pos'}">${m(d)}</td>`;
+  };
+  const fila = (f, clase = '', nombre = f.sector) => `
+    <tr class="${clase}">
+      <td>${nombre}</td><td class="numero">${m(f.base_promedio)}</td><td class="numero">${m(f.meta)}</td><td class="numero">${m(f.acumulado)}</td>
+      <td class="numero">${pctTxt(f.acumulado, f.meta)}</td><td class="numero">${f.esperado_a_la_fecha != null ? m(f.esperado_a_la_fecha) : '—'}</td>
+      ${celdaDif(f.acumulado, f.esperado_a_la_fecha)}
+      <td class="numero">${m(f.judicial)}</td><td class="numero">${m(f.extrajudicial)}</td>
+    </tr>`;
+  const agrupar = lista => ({
+    base_promedio: lista.reduce((t, f) => t + Number(f.base_promedio), 0),
+    meta: lista.reduce((t, f) => t + Number(f.meta), 0),
+    acumulado: lista.reduce((t, f) => t + Number(f.acumulado), 0),
+    esperado_a_la_fecha: hayEsp ? lista.reduce((t, f) => t + Number(f.esperado_a_la_fecha || 0), 0) : null,
+    judicial: lista.reduce((t, f) => t + Number(f.judicial), 0),
+    extrajudicial: lista.reduce((t, f) => t + Number(f.extrajudicial), 0),
+  });
+  const grupos = [];
+  filas.forEach(f => {
+    let g = grupos.find(x => x.nombre === f.grupo);
+    if (!g) { g = { nombre: f.grupo, filas: [] }; grupos.push(g); }
+    g.filas.push(f);
+  });
+  let html = '';
+  grupos.forEach(g => {
+    html += `<tr class="okr-grupo"><td colspan="9">${g.nombre}</td></tr>`;
+    html += g.filas.map(f => fila(f)).join('');
+    if (g.filas.length > 1) html += fila(agrupar(g.filas), 'okr-subtotal', 'Subtotal del grupo');
+  });
+  html += fila(agrupar(filas), 'okr-total', 'TOTAL EMPRESA');
+  document.querySelector('#tabla-okr tbody').innerHTML = html;
+}
+
 iniciarApp();
