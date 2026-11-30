@@ -319,3 +319,11 @@ td.numero, th.numero { font-family: 'IBM Plex Mono', monospace; text-align: righ
 .informe-caja h4 { margin: 0 0 6px; font-size: 13px; color: #5a5a52; font-weight: 600; }
 .informe-caja canvas { max-height: 250px; }
 @media (max-width: 800px) { .informe-par { grid-template-columns: 1fr; } }
+
+/* OKR Diciembre: el alto de los gráficos lo define el contenedor */
+#grafico-okr-diario, #grafico-okr-sectores { max-height: none; }
+#tabla-okr tr.okr-subtotal td { font-weight: 600; background: rgba(37, 64, 74, 0.06); }
+#tabla-okr tr.okr-total td { font-weight: 700; background: rgba(37, 64, 74, 0.12); border-top: 2px solid var(--linea); }
+#tabla-okr tr.okr-grupo td { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.03em; color: var(--texto-tenue); background: transparent; }
+#tabla-okr td.okr-neg { color: #a23b2d; }
+#tabla-okr td.okr-pos { color: #3f6b4f; }

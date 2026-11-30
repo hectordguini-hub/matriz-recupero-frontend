@@ -82,6 +82,7 @@
       <button class="pestana" data-vista="empresa">Por Empresa</button>
       <button class="pestana" data-vista="estudio">Por Estudio</button>
       <button class="pestana" data-vista="recuperodiario">Recupero Diario</button>
+      <button class="pestana" data-vista="okr">OKR Diciembre</button>
       <button class="pestana" data-vista="informe">Informe de Recupero</button>
       <button class="pestana" data-vista="cargar">Carga Completa</button>
       <button class="pestana" data-vista="incremental">Carga Mensual</button>
@@ -209,6 +210,40 @@
 
     <!-- ---------- VISTA: POR ESTUDIO ---------- -->
     <!-- ---------- VISTA: INFORME DE RECUPERO ---------- -->
+    <!-- ---------- VISTA: OKR DICIEMBRE ---------- -->
+    <section id="vista-okr" class="vista oculto">
+      <div class="fila-encabezado-vista">
+        <h2>OKR Diciembre — Recaudación +30%</h2>
+        <select id="okr-mes" class="selector-dia-mes">
+          <option value="2026-12-01" selected>Diciembre 2026</option>
+          <option value="2026-11-01">Noviembre 2026 (prueba, base ago–oct)</option>
+        </select>
+      </div>
+      <p class="ayuda">Meta de cada sector: 130% de su promedio mensual de los 3 meses anteriores (para diciembre, septiembre a noviembre). "Esperado" = la meta por el porcentaje que la empresa llevaba acumulado a la misma fecha en el diciembre anterior. Datos cargados hasta <strong id="okr-ultima">—</strong>.</p>
+      <div class="tarjetas-kpi tarjetas-kpi-compactas" id="okr-kpis"></div>
+      <div class="grilla-graficos" style="grid-template-columns:1fr">
+        <details class="tarjeta-grafico desplegable" open>
+          <summary>Recaudación acumulada contra la meta (total empresa)</summary>
+          <div style="position:relative;height:340px"><canvas id="grafico-okr-diario"></canvas></div>
+        </details>
+        <details class="tarjeta-grafico desplegable" open>
+          <summary>Avance por sector (% de la meta) contra lo esperado a la fecha</summary>
+          <div id="okr-sectores-caja" style="position:relative;height:520px"><canvas id="grafico-okr-sectores"></canvas></div>
+        </details>
+      </div>
+      <details class="tabla-contenedor desplegable" open>
+        <summary>Detalle por sector</summary>
+        <table id="tabla-okr">
+          <thead><tr>
+            <th>Sector</th><th class="numero">Promedio base</th><th class="numero">Meta</th><th class="numero">Acumulado</th>
+            <th class="numero">% de la meta</th><th class="numero">Esperado a la fecha</th><th class="numero">Diferencia</th>
+            <th class="numero">Judicial</th><th class="numero">Extrajudicial</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </details>
+    </section>
+
     <section id="vista-informe" class="vista oculto">
       <div class="fila-encabezado-vista">
         <h2>Informe de Recupero</h2>
