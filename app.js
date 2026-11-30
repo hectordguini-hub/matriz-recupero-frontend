@@ -1999,7 +1999,7 @@ function dibujarOkrDiario(filas) {
 
 // Sectores que se muestran por separado en el resumen del OKR; el resto del pais se agrupa.
 const OKR_SECTORES_RESUMEN = [
-  ['Santa Fe', 'Santa Fe'], ['Entre Ríos', 'Entre Ríos'], ['Mendoza', 'Mendoza'], ['Córdoba', 'Córdoba'], ['Buenos Aires', 'Buenos Aires'],
+  ['Santa Fe', 'Santa Fe'], ['Entre Ríos', 'Entre Ríos'], ['Mendoza', 'Mendoza'], ['Córdoba', 'Córdoba'], ['Buenos Aires', 'Buenos Aires'], ['Multiprovincias', 'Multiprovincias'],
   ['Solo Centro de Contacto (extrajudicial)', 'Centro de Contacto (extrajudicial)'],
   ['Judicial sin sector (estudios sin rol judicial)', 'Judicial sin sector'],
 ];
