@@ -1997,9 +1997,32 @@ function dibujarOkrDiario(filas) {
   });
 }
 
-function dibujarOkrSectores(filas) {
+// Sectores que se muestran por separado en el resumen del OKR; el resto del pais se agrupa.
+const OKR_SECTORES_RESUMEN = [
+  ['Santa Fe', 'Santa Fe'], ['Entre Ríos', 'Entre Ríos'], ['Mendoza', 'Mendoza'], ['Córdoba', 'Córdoba'], ['Buenos Aires', 'Buenos Aires'],
+  ['Solo Centro de Contacto (extrajudicial)', 'Centro de Contacto (extrajudicial)'],
+  ['Judicial sin sector (estudios sin rol judicial)', 'Judicial sin sector'],
+];
+function okrFilasResumen(filas) {
+  const principales = OKR_SECTORES_RESUMEN.map(([clave, etiqueta]) => {
+    const f = filas.find(x => x.sector === clave);
+    return f ? { ...f, sector: etiqueta } : null;
+  }).filter(Boolean);
+  const claves = new Set(OKR_SECTORES_RESUMEN.map(([c]) => c));
+  const resto = filas.filter(f => !claves.has(f.sector));
+  const s = campo => resto.reduce((t, f) => t + (Number(f[campo]) || 0), 0);
+  const restoFila = resto.length ? {
+    sector: 'Resto del país (judicial y extrajudicial)', grupo: 'Resto del país', orden: 50,
+    base_promedio: s('base_promedio'), meta: s('meta'), acumulado: s('acumulado'),
+    esperado_a_la_fecha: resto.some(f => f.esperado_a_la_fecha != null) ? s('esperado_a_la_fecha') : null,
+    judicial: s('judicial'), extrajudicial: s('extrajudicial'), ultima_fecha: resto[0].ultima_fecha,
+  } : null;
+  return { principales, restoFila };
+}
+
+function dibujarOkrSectores(filasTodas) {
   destruirSiExiste('grafico-okr-sectores');
-  const conMeta = filas.filter(f => Number(f.meta) > 0);
+  const conMeta = okrFilasResumen(filasTodas).principales.filter(f => Number(f.meta) > 0);
   const pct = (v, m) => (m ? Math.round(Number(v) / m * 1000) / 10 : 0);
   document.getElementById('okr-sectores-caja').style.height = `${Math.max(260, conMeta.length * 40 + 90)}px`;
   graficos['grafico-okr-sectores'] = new Chart(document.getElementById('grafico-okr-sectores'), {
@@ -2043,18 +2066,9 @@ function dibujarTablaOkr(filas) {
     judicial: lista.reduce((t, f) => t + Number(f.judicial), 0),
     extrajudicial: lista.reduce((t, f) => t + Number(f.extrajudicial), 0),
   });
-  const grupos = [];
-  filas.forEach(f => {
-    let g = grupos.find(x => x.nombre === f.grupo);
-    if (!g) { g = { nombre: f.grupo, filas: [] }; grupos.push(g); }
-    g.filas.push(f);
-  });
-  let html = '';
-  grupos.forEach(g => {
-    html += `<tr class="okr-grupo"><td colspan="9">${g.nombre}</td></tr>`;
-    html += g.filas.map(f => fila(f)).join('');
-    if (g.filas.length > 1) html += fila(agrupar(g.filas), 'okr-subtotal', 'Subtotal del grupo');
-  });
+  const { principales, restoFila } = okrFilasResumen(filas);
+  let html = principales.map(f => fila(f)).join('');
+  if (restoFila) html += fila(restoFila, 'okr-subtotal');
   html += fila(agrupar(filas), 'okr-total', 'TOTAL EMPRESA');
   document.querySelector('#tabla-okr tbody').innerHTML = html;
 }
