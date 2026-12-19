@@ -136,7 +136,7 @@
   async function cargarInforme() {
     const { data, error } = await supabaseClient.rpc('informe_recupero_mensual');
     if (error) {
-      document.getElementById('informe-grilla').innerHTML = `<p class="ayuda">No se pudo cargar el informe: ${error.message}</p>`;
+      document.getElementById('informe-grilla').innerHTML = `<p class="ayuda">No se pudo cargar el informe: ${esc(error.message)}</p>`;
       return;
     }
     filas.length = 0;
