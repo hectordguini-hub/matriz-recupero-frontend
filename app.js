@@ -10,6 +10,13 @@ function tarjetaKpiHtml(k) {
   const estiloValor = k.moneda ? ' style="font-size:clamp(0.6rem,1.3vw,0.74rem);white-space:nowrap;overflow-wrap:normal"' : '';
   return `<div class="tarjeta-kpi"><span class="valor"${estiloValor}>${k.valor}</span><span class="etiqueta">${k.etiqueta}</span>${sub}</div>`;
 }
+// Escapa texto que viene de la base (nombres de estudios, mensajes del
+// historial, errores) antes de meterlo en innerHTML, para que un valor raro
+// en un Excel no se interprete como HTML/JS en el navegador.
+function esc(valor) {
+  return String(valor ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
 const supabaseClient = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 // Supabase tiene un límite máximo de filas por consulta configurado a nivel
@@ -248,7 +255,7 @@ async function cargarVistaResumen() {
   const filasTabla = Object.entries(porEstudio).sort((a, b) => (b[1]['RECUPERO ULT.MES CERRADO'] || 0) - (a[1]['RECUPERO ULT.MES CERRADO'] || 0));
   document.querySelector('#tabla-base-gral tbody').innerHTML = filasTabla.map(([nombre, valores]) => `
     <tr>
-      <td>${nombre}</td>
+      <td>${esc(nombre)}</td>
       <td class="numero">${formateadorMoneda.format(valores['RECUPERO ULT.MES CERRADO'] || 0)}</td>
       <td class="numero">${formateadorMoneda.format((totalSemestralPorEstudio[nombre] || 0) / cantidadMesesSemestre)}</td>
       <td class="numero">${formateadorNumero.format(valores['EN GESTIÓN'] || 0)}</td>
@@ -427,14 +434,14 @@ async function cargarSeguimientoTodasNacional(companiaSeleccionada, granularidad
 async function cargarSelectorEstudios() {
   const { data: estudios } = await supabaseClient.from('estudios').select('id, nombre').order('nombre');
   const selector = document.getElementById('selector-estudio');
-  selector.innerHTML = estudios.map(e => `<option value="${e.id}">${e.nombre}</option>`).join('');
+  selector.innerHTML = estudios.map(e => `<option value="${esc(e.id)}">${esc(e.nombre)}</option>`).join('');
   selector.addEventListener('change', () => cargarVistaEstudio(selector.value));
   if (estudios.length) cargarVistaEstudio(estudios[0].id);
 
   const selectorRd = document.getElementById('rd-nacional-estudio');
   if (selectorRd) {
     selectorRd.innerHTML = '<option value="">Todos (nacional)</option>' +
-      estudios.map(e => `<option value="${e.id}">${e.nombre}</option>`).join('');
+      estudios.map(e => `<option value="${esc(e.id)}">${esc(e.nombre)}</option>`).join('');
     selectorRd.addEventListener('change', () => cargarRdNacional(granularidadRdNacional, diaRdNacional));
   }
 }
@@ -753,7 +760,7 @@ async function cargarVistaEmpresa(compania) {
     .sort((a, b) => (b[1]['RECUPERO ULT.MES CERRADO'] || 0) - (a[1]['RECUPERO ULT.MES CERRADO'] || 0));
   document.querySelector('#tabla-empresa-por-estudio tbody').innerHTML = filasTablaEstudio.map(([nombre, v]) => `
     <tr>
-      <td>${nombre}</td>
+      <td>${esc(nombre)}</td>
       <td class="numero">${formateadorMoneda.format(v['RECUPERO ULT.MES CERRADO'] || 0)}</td>
       <td class="numero">${formateadorNumero.format(v['EN GESTIÓN'] || 0)}</td>
       <td class="numero">${formateadorNumero.format(v['INICIADAS'] || 0)}</td>
@@ -1526,9 +1533,9 @@ async function cargarLogCargas() {
   const filasHtml = (log || []).map(f => `
     <tr>
       <td>${new Date(f.subido_en).toLocaleString('es-AR')}</td>
-      <td>${f.subido_por || ''}</td>
-      <td>${f.estado}</td>
-      <td>${f.mensaje || ''}</td>
+      <td>${esc(f.subido_por)}</td>
+      <td>${esc(f.estado)}</td>
+      <td>${esc(f.mensaje)}</td>
     </tr>`).join('');
   document.querySelector('#tabla-log tbody').innerHTML = filasHtml;
   const tablaIncremental = document.querySelector('#tabla-log-incremental tbody');
@@ -1948,7 +1955,7 @@ async function cargarVistaOkr() {
     supabaseClient.rpc('okr_diciembre_diario', { p_mes: mes }),
   ]);
   if (sect.error || diario.error) {
-    document.getElementById('okr-kpis').innerHTML = `<p class="ayuda">No se pudo cargar el seguimiento: ${(sect.error || diario.error).message}</p>`;
+    document.getElementById('okr-kpis').innerHTML = `<p class="ayuda">No se pudo cargar el seguimiento: ${esc((sect.error || diario.error).message)}</p>`;
     return;
   }
   const filas = sect.data || [];
@@ -2053,7 +2060,7 @@ function dibujarTablaOkr(filas) {
   };
   const fila = (f, clase = '', nombre = f.sector) => `
     <tr class="${clase}">
-      <td>${nombre}</td><td class="numero">${m(f.base_promedio)}</td><td class="numero">${m(f.meta)}</td><td class="numero">${m(f.acumulado)}</td>
+      <td>${esc(nombre)}</td><td class="numero">${m(f.base_promedio)}</td><td class="numero">${m(f.meta)}</td><td class="numero">${m(f.acumulado)}</td>
       <td class="numero">${pctTxt(f.acumulado, f.meta)}</td><td class="numero">${f.esperado_a_la_fecha != null ? m(f.esperado_a_la_fecha) : '—'}</td>
       ${celdaDif(f.acumulado, f.esperado_a_la_fecha)}
       <td class="numero">${m(f.judicial)}</td><td class="numero">${m(f.extrajudicial)}</td>
